@@ -198,50 +198,56 @@ function exetRebusHandleGridKeyDown(exet, e) {
 exetPlugins.register({
   id: 'rebus',
 
-  onExetInit(exet) {
-    exet.rebusIntraCellNavDone = false;
-  },
+  setup(api) {
+    api.on('exet:init', (ctx) => {
+      ctx.exet.rebusIntraCellNavDone = false;
+    });
 
-  isValidGridCellSolution(exet, puz, solution) {
-    if (!puz.hasRebusCells) {
-      return undefined;
-    }
-    if (solution == '?' || solution == '0') {
-      return true;
-    }
-    return puz.isValidStateChar(solution);
-  },
+    api.addFilter('gridCell.solution.valid', (ctx) => {
+      if (!ctx.puz.hasRebusCells) {
+        return;
+      }
+      if (ctx.solution == '?' || ctx.solution == '0') {
+        ctx.valid = true;
+        return;
+      }
+      ctx.valid = ctx.puz.isValidStateChar(ctx.solution);
+    });
 
-  onSetPuzzle(exet, puz) {
-    exetRebusApplyToPuzzle(exet, puz);
-  },
+    api.on('puzzle:set', (ctx) => {
+      exetRebusApplyToPuzzle(ctx.exet, ctx.puz);
+    });
 
-  beforeArrowNav(exet, key) {
-    if (exet.rebusIntraCellNavDone) {
-      exet.rebusIntraCellNavDone = false;
-      return 'done';
-    }
-    if (exetRebusShouldStayInCellForArrow(exet, key)) {
-      exet.puz.enableMultiLetterEntry();
-      return 'done';
-    }
-    return false;
-  },
+    api.on('arrowNav:before', (ctx) => {
+      if (ctx.exet.rebusIntraCellNavDone) {
+        ctx.exet.rebusIntraCellNavDone = false;
+        ctx.nav = 'skip-default';
+        return;
+      }
+      if (exetRebusShouldStayInCellForArrow(ctx.exet, ctx.key)) {
+        ctx.exet.puz.enableMultiLetterEntry();
+        ctx.nav = 'skip-default';
+      }
+    });
 
-  useVariableWidthGrid(exet, puz) {
-    return puz.hasRebusCells;
-  },
+    api.on('grid:spec:before', (ctx) => {
+      if (ctx.puz.hasRebusCells) {
+        ctx.variableWidth = true;
+      }
+    });
 
-  shouldSkipFillForLight(exet, ci) {
-    return exetRebusLightHasContent(exet, ci);
-  },
+    api.addFilter('gridFill.skipLight', (ctx) => {
+      if (exetRebusLightHasContent(ctx.exet, ctx.ci)) {
+        ctx.skip = true;
+      }
+    });
 
-  fillLightDisabledMessage(exet, ci) {
-    if (exetRebusLightHasContent(exet, ci)) {
-      return 'Grid-fill disabled for this entry (contains a rebus cell)';
-    }
-    return '';
+    api.addFilter('gridFill.disabledMessage', (ctx) => {
+      if (exetRebusLightHasContent(ctx.exet, ctx.ci)) {
+        ctx.message = 'Grid-fill disabled for this entry (contains a rebus cell)';
+      }
+    });
+
+    api.onInput('grid', 'keydown', exetRebusHandleGridKeyDown, {capture: true});
   },
 });
-
-exetPlugins.addGridKeyDownHandler(exetRebusHandleGridKeyDown, true);
