@@ -1,0 +1,8 @@
+{
+  "id": "rebus",
+  "name": "Rebus cells",
+  "description": "Allow multiple letters in a single grid cell (e.g. SWORD/MAGIC).",
+  "requires": {
+    "puzzleProperty": "hasRebusCells"
+  }
+}
